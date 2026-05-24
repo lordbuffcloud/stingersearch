@@ -54,6 +54,17 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
 .op-btn .tip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#222;border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:10px;color:var(--fg);white-space:nowrap;z-index:100;font-family:Geist,sans-serif}
 .op-btn:hover .tip{display:block}
 
+.hlA{color:var(--amber);font-weight:600}
+.hlB{color:var(--blue);font-weight:600}
+.hlP{color:var(--purple);font-weight:600}
+.hlR{color:var(--red)}
+.hlG{color:var(--green)}
+.engine-selector{display:flex;gap:6px;margin-top:10px}
+.eng-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:var(--rs);background:var(--bg-card);border:1px solid var(--border);color:var(--fg-dim);font-family:Geist,sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .12s}
+.eng-btn:hover{color:var(--fg);border-color:var(--fg-dim)}
+.eng-btn.active{border-color:var(--amber);color:var(--amber);background:var(--amber-glow)}
+.eng-badge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;font-family:'Geist Mono',monospace;font-size:10px;font-weight:700;color:#000}
+.tpl-eng{margin-right:6px;vertical-align:middle}
 .qb-actions{display:flex;gap:8px;margin-top:12px;align-items:center}
 .btn{padding:8px 18px;border:none;border-radius:var(--rs);font-family:Geist,sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
 .btn-primary{background:var(--amber-grad);color:#000}
@@ -87,17 +98,6 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
 .tpl-card-exp strong{color:var(--amber);display:block;margin-top:6px;font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.05em}
 .tpl-card-exp strong:first-child{margin-top:0}
 
-.rpanel{width:260px;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
-.rpanel .sec-label{padding:14px 14px 6px;display:flex;align-items:center;justify-content:space-between}
-.rpanel .sec-label button{background:none;border:none;color:var(--fg-muted);font-size:11px;cursor:pointer;font-family:Geist,sans-serif}
-.rpanel .sec-label button:hover{color:var(--red)}
-.hist-list{flex:1;overflow-y:auto;padding:0 8px 8px}
-.hist-item{padding:8px 10px;border-radius:var(--rs);cursor:pointer;transition:background .12s;margin-bottom:2px}
-.hist-item:hover{background:var(--bg-hover)}
-.hist-item-q{font-family:'Geist Mono',monospace;font-size:11px;color:var(--fg-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hist-item-t{font-size:10px;color:var(--fg-muted)}
-.hist-empty{padding:24px;text-align:center;color:var(--fg-muted);font-size:12px}
-
 .export-bar{display:flex;gap:8px;padding:8px 14px;border-top:1px solid var(--border)}
 
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:1000}
@@ -126,7 +126,6 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
 
 @media(max-width:900px){
   .sidebar{display:none}
-  .rpanel{display:none}
   .hdr{flex-wrap:wrap;padding:12px 16px}
   .hdr-right{width:100%}
   .hdr-right .target-wrap{flex:1}
@@ -169,8 +168,9 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
         </div>
         <div class="qb-preview" id="query-preview" contenteditable="true" spellcheck="false" oninput="onQueryEdit()" onkeydown="onQueryKey(event)"></div>
         <div class="op-bar" id="op-bar"></div>
+        <div class="engine-selector" id="engine-selector"></div>
         <div class="qb-actions">
-          <button class="btn btn-primary" onclick="executeSearch()">🐝 Search Google</button>
+          <button class="btn btn-primary" id="search-btn" onclick="executeSearch()">🐝 Search Google</button>
           <button class="btn btn-ghost btn-sm" onclick="copyQuery()">Copy</button>
           <button class="btn btn-ghost btn-sm" onclick="clearQuery()">Clear</button>
           <button class="btn btn-ghost btn-sm" onclick="exportTemplates()">Export All</button>
@@ -185,17 +185,6 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
         <div class="tpl-grid" id="tpl-grid"></div>
       </div>
     </div>
-
-    <aside class="rpanel">
-      <div class="sec-label">
-        <span>History</span>
-        <button onclick="clearHistory()">Clear</button>
-      </div>
-      <div class="hist-list" id="hist-list"></div>
-      <div class="export-bar">
-        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="exportHistory()">Export History</button>
-      </div>
-    </aside>
   </div>
 </div>
 
@@ -259,8 +248,13 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
 let query = "";
 let activeCat = "all";
 let target = "";
-let history = JSON.parse(localStorage.getItem("stinger-history") || "[]");
 let expandedExplanations = new Set();
+let currentEngine = localStorage.getItem("stinger-engine") || "google";
+
+const engines = {
+  google: { name: "Google", url: q => `https://www.google.com/search?q=${encodeURIComponent(q)}`, badge: "G", color: "var(--amber)" },
+  shodan: { name: "Shodan", url: q => `https://www.shodan.io/search?query=${encodeURIComponent(q)}`, badge: "S", color: "var(--blue)" },
+};
 
 const operators = [
   { op: "site:", tip: "Restrict to domain", ex: "site:example.com" },
@@ -269,19 +263,25 @@ const operators = [
   { op: "intext:", tip: "Body text contains", ex: "intext:password" },
   { op: "filetype:", tip: "File extension", ex: "filetype:pdf" },
   { op: "ext:", tip: "File extension (alt)", ex: "ext:sql" },
-  { op: "cache:", tip: "Cached version", ex: "cache:example.com" },
-  { op: "related:", tip: "Similar sites", ex: "related:example.com" },
-  { op: "info:", tip: "Site info", ex: "info:example.com" },
-  { op: "allinurl:", tip: "All words in URL", ex: "allinurl:admin login" },
-  { op: "allintitle:", tip: "All words in title", ex: "allintitle:admin panel" },
-  { op: "allintext:", tip: "All words in body", ex: "allintext:username password" },
-  { op: "AROUND()", tip: "Words within N of each other", ex: '"password" AROUND(3) "admin"' },
   { op: "before:", tip: "Results before date", ex: "before:2025-01-01" },
   { op: "after:", tip: "Results after date", ex: "after:2024-01-01" },
   { op: "OR", tip: "Either term", ex: "admin OR administrator" },
   { op: "-", tip: "Exclude term", ex: "-site:youtube.com" },
   { op: '""', tip: "Exact phrase", ex: '"index of /"' },
   { op: "*", tip: "Wildcard", ex: '"admin * password"' },
+];
+
+// Shodan facets and filters that actually return results.
+// Used by Shodan-routed templates and the AI generator.
+const shodanFilters = [
+  { op: "port:", tip: "Open port number", ex: "port:554" },
+  { op: "App:", tip: "Application banner match", ex: 'App:"Hikvision IP Camera"' },
+  { op: "product:", tip: "Detected product", ex: 'product:"OctoPrint"' },
+  { op: "country:", tip: "ISO country code", ex: "country:US" },
+  { op: "org:", tip: "Organization name", ex: 'org:"Comcast Cable"' },
+  { op: "has_screenshot:", tip: "Devices with screenshots", ex: "has_screenshot:true" },
+  { op: "title:", tip: "HTTP response title", ex: 'title:"Octoprint"' },
+  { op: "http.html:", tip: "Substring in HTML body", ex: 'http.html:"login"' },
 ];
 
 const templates = [
@@ -401,19 +401,23 @@ const templates = [
   { cat: "Cloud", name: "Ngrok Tunnels", dork: 'site:ngrok.io OR site:ngrok-free.app', desc: "Active ngrok tunnels", exp: "ngrok exposes local dev services publicly. Frequently found with admin panels, debug endpoints, and local databases. Ephemeral but often left running for days." },
 
   { cat: "Cameras", name: "Webcam XP", dork: 'intitle:"webcamXP 5" OR intitle:"webcam 7"', desc: "WebcamXP streaming servers", exp: "Legacy Windows webcam streaming software. Predominantly home users who forgot they installed it. Ethical concerns significant. Limit interactions to fingerprinting." },
-  { cat: "Cameras", name: "Hikvision DVR", dork: 'intitle:"DVRDVS-Webs" OR intitle:"Hikvision"', desc: "Hikvision IP cameras/DVRs", exp: "Hikvision CVE-2021-36260 was a command injection in the web server affecting huge numbers of devices. Many are still unpatched." },
+  { cat: "Cameras", engine: "shodan", name: "Hikvision IP Cameras", dork: 'App:"Hikvision IP Camera" has_screenshot:true', desc: "Hikvision cameras with live screenshots (Shodan)", exp: "Shodan banners Hikvision devices via the App tag, which is far more reliable than Google indexing of the web UI. has_screenshot:true filters to devices Shodan has captured a frame from. CVE-2021-36260 (command injection) and the more recent backdoor accounts remain widely unpatched. Defender note: never expose camera firmware web UIs to the public internet, period." },
   { cat: "Cameras", name: "IP Cameras (generic)", dork: 'inurl:"/view/view.shtml" OR inurl:"ViewerFrame?Mode="', desc: "Generic IP camera feeds", exp: "The ViewerFrame?Mode= parameter is used by many no-name ODM cameras that share firmware. Most ship with admin/admin defaults." },
   { cat: "Cameras", name: "Axis Cameras", dork: 'inurl:"/axis-cgi/" OR intitle:"AXIS" "Network Camera"', desc: "Axis network cameras", exp: "Axis-cgi is the control API path for Axis cameras. Well-built hardware but auth misconfigurations leak live feeds regularly." },
-  { cat: "Cameras", name: "Dahua Cameras", dork: 'intitle:"Dahua" inurl:login', desc: "Dahua IP camera login", exp: "Dahua CVE-2021-33044 and CVE-2021-33045 were auth bypasses affecting many SKUs. Always fingerprint firmware version." },
+  { cat: "Cameras", engine: "shodan", name: "Dahua Cameras", dork: 'product:"Dahua DVR" OR product:"Dahua Web Service"', desc: "Dahua DVRs and IP cameras (Shodan)", exp: "Shodan fingerprints Dahua devices via product banner detection. CVE-2021-33044 and CVE-2021-33045 were auth bypasses affecting many SKUs and remain a real exposure on unpatched units. Always fingerprint firmware version before any further interaction." },
   { cat: "Cameras", name: "VLC Web Interface", dork: 'intitle:"VLC media player" "Web Interface"', desc: "VLC streaming web interfaces", exp: "VLC exposes an HTTP control interface on port 8080 when --extraintf=http is used. Surprisingly common in home NAS setups." },
-  { cat: "Cameras", name: "RTSP Streams", dork: 'inurl:"rtsp://" OR intitle:"Live View" "RTSP"', desc: "Exposed RTSP video streams", exp: "RTSP is used by most IP cameras for video streaming. Ports 554 and 8554 dominate. Open-source tools like ffmpeg or VLC can connect." },
+  { cat: "Cameras", engine: "shodan", name: "Open RTSP Streams", dork: 'port:554 has_screenshot:true', desc: "Public RTSP cameras with live frames (Shodan)", exp: "Google does NOT index rtsp:// URLs because its crawler only fetches http/https. Asking Google for inurl:rtsp:// returns nothing useful. Shodan actively scans port 554, the canonical RTSP port, and renders a screenshot when the stream is unauthenticated. has_screenshot:true filters to devices currently leaking video. Use ffmpeg or VLC only on systems you own or have written authorization to test." },
   { cat: "Cameras", name: "IoT Dashboards", dork: 'intitle:"Node-RED" OR intitle:"ThingsBoard" inurl:login', desc: "IoT platform dashboards", exp: "Node-RED in particular runs on many Raspberry Pis. CVE-2021-3223 was an unauth access issue. Often tied to real-world automation." },
   { cat: "Cameras", name: "Printer Panels", dork: 'intitle:"HP" "LaserJet" inurl:info_configuration', desc: "Exposed network printer panels", exp: "Printers are networked computers. Their web UIs leak configuration, scan history, saved credentials (LDAP, SMB shares). PRET (Printer Exploitation Toolkit) is the canonical assessment tool." },
-  { cat: "Cameras", name: "SCADA/ICS", dork: 'intitle:"Siemens" "SIMATIC" OR intitle:"Schneider Electric" inurl:login', desc: "Industrial control system interfaces", exp: "Never interact with ICS devices without explicit, written authorization. These control real-world processes. Reporting should go via CISA's ICS-CERT or the vendor's PSIRT." },
+  { cat: "Cameras", engine: "shodan", name: "Modbus PLCs (SCADA)", dork: 'port:502 country:US', desc: "Internet-exposed Modbus PLCs (Shodan)", exp: "Modbus TCP listens on port 502 by default and ships with no authentication on the wire. Google indexes web pages, not industrial protocols, so SCADA recon belongs entirely on Shodan or Censys. NEVER send Modbus function codes to a device without explicit written authorization. Report exposed assets via CISA ICS-CERT or the vendor PSIRT. Drop the country filter to widen scope." },
   { cat: "Cameras", name: "Home Assistant", dork: 'intitle:"Home Assistant" inurl:"/auth/authorize"', desc: "Home Assistant dashboards", exp: "Home Assistant instances exposed to the internet. Recent CVEs affected the API. Typically home users who configured remote access without a VPN." },
   { cat: "Cameras", name: "Octoprint", dork: 'intitle:"OctoPrint" "Login" inurl:":5000"', desc: "OctoPrint 3D printer dashboards", exp: "OctoPrint controls 3D printers. Remote access without auth can cause physical damage (printer fires have been documented). Patch level matters." },
-  { cat: "Cameras", name: "Foscam Cameras", dork: 'intitle:"Foscam" inurl:login', desc: "Foscam IP camera logins", exp: "Foscam has had multiple auth bypass CVEs. Consumer cameras often ship with default credentials and slow patch cycles." },
-  { cat: "Cameras", name: "Vivotek Cameras", dork: 'intitle:"Network Camera" "VIVOTEK"', desc: "Vivotek network cameras", exp: "Enterprise-grade IP cameras. Usually better-patched than consumer brands but still exposed when network ACLs are misconfigured." },
+  { cat: "Cameras", engine: "shodan", name: "Foscam Cameras", dork: 'product:"Foscam IP Camera"', desc: "Foscam consumer IP cameras (Shodan)", exp: "Shodan banners Foscam cameras via the product field. Multiple auth bypass CVEs exist across the line. Consumer cameras often ship with admin/admin defaults and slow patch cycles. Check has_screenshot:true to see which leak video." },
+  { cat: "Cameras", engine: "shodan", name: "Vivotek Cameras", dork: 'product:"VIVOTEK Network Camera httpd"', desc: "Vivotek network cameras (Shodan)", exp: "Vivotek devices announce themselves in HTTP server banners which Shodan parses into the product facet. Enterprise-grade hardware but still exposed when network ACLs are misconfigured. Add has_screenshot:true to see leaking units." },
+  { cat: "Cameras", engine: "shodan", name: "Open MQTT Brokers", dork: 'port:1883 -product:"mosquitto"', desc: "Internet-exposed MQTT message brokers (Shodan)", exp: "MQTT runs on port 1883 (cleartext) and 8883 (TLS) and frequently ships with no auth. IoT message buses often leak telemetry, location data, and command channels. The mosquitto exclusion narrows to less-common implementations that also tend to be misconfigured. NEVER subscribe or publish without authorization." },
+  { cat: "Cameras", engine: "shodan", name: "Open VNC No Auth", dork: 'port:5900 "authentication disabled"', desc: "VNC servers with no authentication (Shodan)", exp: "VNC banners reveal authentication state in the handshake. Shodan parses this into the banner string. Authentication-disabled VNC means anyone can take an interactive desktop session. This is one of the highest-impact exposed-service classes on the public internet." },
+  { cat: "Cameras", engine: "shodan", name: "RDP With Screenshot", dork: 'port:3389 has_screenshot:true', desc: "Public RDP hosts with login screens captured (Shodan)", exp: "Port 3389 RDP is the dominant initial-access vector for ransomware affiliates. Shodan captures the Windows login screen via NLA negotiation, often revealing the local username and machine name. Pair with country: or org: facets for scope. NEVER attempt credentials." },
+  { cat: "Cameras", engine: "shodan", name: "Default Password Banners", dork: '"default password" -title:"login"', desc: "Banners that literally say 'default password' (Shodan)", exp: "A surprising number of devices print 'default password' in their HTTP banner, telnet welcome, or login page text. Shodan indexes those banners. The title exclusion drops the obvious login portals so you see the embedded systems leaking the phrase via their boot screens or admin UIs." },
 
   { cat: "Admin", name: "Django Admin", dork: 'intitle:"Django" inurl:admin', desc: "Django admin panels", exp: "Django's /admin/ route is ubiquitous. Unpatched Django has had CVEs (CVE-2021-35042 SQLi). DEBUG=True leaks settings to every 500 page." },
   { cat: "Admin", name: "Laravel Debugbar", dork: 'intitle:"Debugbar" "Laravel" OR inurl:"_debugbar"', desc: "Laravel debug panels (info leak)", exp: "Debugbar exposes route info, session data, DB queries. Laravel's APP_DEBUG=true in prod is the root cause. It is a full reconnaissance source." },
@@ -551,6 +555,27 @@ function allTemplates() { return [...templates, ...customTemplates]; }
 
 function esc(s) { return s ? String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;") : ""; }
 
+function getTarget() {
+  const el = document.getElementById("target");
+  return (el?.value || target || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/.*$/, "")
+    .replace(/\s+/g, "");
+}
+
+function scopedDork(dork, engine = "google") {
+  const raw = String(dork || "").trim();
+  const isShodan = engine === "shodan";
+  const t = isShodan ? "" : getTarget();
+  if (!t || !raw) return raw;
+  const site = `site:${t}`;
+  const parts = raw.split(/\s+OR\s+/i).map(p => p.trim()).filter(Boolean);
+  if (parts.length > 1) return parts.map(p => `(${site} ${p})`).join(" OR ");
+  return `${site} ${raw}`;
+}
+
 function renderSidebar() {
   const el = document.getElementById("sidebar");
   let html = '<div class="sec-label">Categories</div>';
@@ -599,19 +624,26 @@ function renderTemplates() {
 
   el.innerHTML = filtered.map((t, i) => {
     const idKey = `${t.cat}-${i}-${t.name}`.replace(/[^a-z0-9]/gi, "");
-    const dork = target ? `site:${target} ${t.dork}` : t.dork;
+    const eng = t.engine || "google";
+    const isShodan = eng === "shodan";
+    // Shodan does not understand site:, so render preview without the target prefix.
+    const dork = scopedDork(t.dork, eng);
     const expOpen = expandedExplanations.has(idKey);
+    const engineBadge = engines[eng]
+      ? `<span class="eng-badge tpl-eng" style="background:${engines[eng].color}" title="Routes to ${engines[eng].name}">${engines[eng].badge}</span>`
+      : '';
     const expHtml = t.exp
       ? `<div class="tpl-card-exp ${expOpen ? 'open' : ''}" id="exp-${idKey}">
           <strong>How it works</strong>${esc(t.exp)}
         </div>`
       : '';
+    const dorkArg = `\`${esc(t.dork).replace(/`/g,"\\`")}\`, '${eng}'`;
     return `<div class="tpl-card">
       <div class="tpl-card-top">
-        <span class="tpl-card-name" onclick="loadTemplate(\`${esc(t.dork).replace(/`/g,"\\`")}\`)">${esc(t.name)}</span>
+        <span class="tpl-card-name" onclick="loadTemplate(${dorkArg})">${engineBadge}${esc(t.name)}</span>
         <span class="tpl-card-cat">${esc(t.cat)}</span>
       </div>
-      <div class="tpl-card-dork" onclick="loadTemplate(\`${esc(t.dork).replace(/`/g,"\\`")}\`)">${highlightDork(esc(dork))}</div>
+      <div class="tpl-card-dork" onclick="loadTemplate(${dorkArg})">${highlightDork(esc(dork))}</div>
       <div class="tpl-card-desc">${esc(t.desc)}</div>
       ${t.exp ? `<button class="tpl-card-toggle" onclick="toggleExp('${idKey}')">${expOpen ? '▲ Hide' : '▼ Learn more'}</button>` : ''}
       ${expHtml}
@@ -625,26 +657,17 @@ function toggleExp(idKey) {
   renderTemplates();
 }
 
-function renderHistory() {
-  const el = document.getElementById("hist-list");
-  if (history.length === 0) {
-    el.innerHTML = '<div class="hist-empty">No searches yet.<br>Your history will appear here.</div>';
-    return;
-  }
-  el.innerHTML = history.slice(0, 50).map(h =>
-    `<div class="hist-item" onclick="loadQuery(\`${esc(h.q).replace(/`/g,"\\`")}\`)">
-      <div class="hist-item-q">${esc(h.q)}</div>
-      <div class="hist-item-t">${new Date(h.t).toLocaleString()}</div>
-    </div>`
-  ).join("");
-}
-
 function highlightDork(text) {
+  // Dashless CSS classes (hlA/hlB/hlP/hlR/hlG) keep injected spans free of -w
+  // and -b sequences, so the exclusion-operator regex does not eat into them.
+  // Word boundaries (\b) on every operator keep Shodan title: from matching
+  // inside Google intitle:, etc.
   return text
-    .replace(/(site:|inurl:|intitle:|intext:|filetype:|ext:|cache:|related:|info:|allinurl:|allintitle:|allintext:)/g, '<span style="color:var(--amber);font-weight:600">$1</span>')
-    .replace(/(\bOR\b|\bAND\b|\bAROUND\(\d+\))/g, '<span style="color:var(--purple);font-weight:600">$1</span>')
-    .replace(/(-\w)/g, '<span style="color:var(--red)">$1</span>')
-    .replace(/(&quot;[^&]*&quot;)/g, '<span style="color:var(--green)">$1</span>');
+    .replace(/\b(site:|inurl:|intitle:|intext:|filetype:|ext:|before:|after:)/g, '<span class="hlA">$1</span>')
+    .replace(/\b(port:|App:|product:|country:|org:|has_screenshot:|title:|http\.html:|net:|hostname:|ssl\.cert\.subject\.cn:)/g, '<span class="hlB">$1</span>')
+    .replace(/(\bOR\b|\bAND\b)/g, '<span class="hlP">$1</span>')
+    .replace(/(?<![\w-])(-\w)/g, '<span class="hlR">$1</span>')
+    .replace(/(&quot;[^&]*&quot;)/g, '<span class="hlG">$1</span>');
 }
 
 function selectCat(id) { activeCat = id; renderSidebar(); renderTemplates(); }
@@ -665,28 +688,41 @@ function insertOp(op) {
   sel.addRange(range);
 }
 
-function loadTemplate(dork) {
-  query = target ? `site:${target} ${dork}` : dork;
+function loadTemplate(dork, engine) {
+  query = scopedDork(dork, engine);
   document.getElementById("query-preview").textContent = query;
+  if (engine && engines[engine]) setEngine(engine);
 }
 
-function loadQuery(q) {
-  query = q;
-  document.getElementById("query-preview").textContent = query;
-}
 
 function onQueryEdit() { query = document.getElementById("query-preview").textContent; }
 function onQueryKey(e) { if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); executeSearch(); } }
-function onTargetChange() { target = document.getElementById("target").value.trim(); renderTemplates(); }
+function onTargetChange() { target = getTarget(); renderTemplates(); }
 
 function executeSearch() {
   const q = document.getElementById("query-preview").textContent.trim();
   if (!q) return;
-  history.unshift({ q, t: Date.now() });
-  if (history.length > 100) history = history.slice(0, 100);
-  localStorage.setItem("stinger-history", JSON.stringify(history));
-  renderHistory();
-  window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, "_blank");
+  const eng = engines[currentEngine] || engines.google;
+  window.open(eng.url(q), "_blank");
+}
+
+function setEngine(name) {
+  if (!engines[name]) return;
+  currentEngine = name;
+  localStorage.setItem("stinger-engine", name);
+  renderEngineSelector();
+  const btn = document.getElementById("search-btn");
+  if (btn) btn.textContent = `🐝 Search ${engines[name].name}`;
+}
+
+function renderEngineSelector() {
+  const el = document.getElementById("engine-selector");
+  if (!el) return;
+  el.innerHTML = Object.entries(engines).map(([key, e]) =>
+    `<button class="eng-btn ${currentEngine === key ? 'active' : ''}" onclick="setEngine('${key}')" type="button">
+      <span class="eng-badge" style="background:${e.color}">${e.badge}</span>${e.name}
+    </button>`
+  ).join("");
 }
 
 function copyQuery() {
@@ -699,12 +735,6 @@ function clearQuery() {
   document.getElementById("query-preview").textContent = "";
 }
 
-function clearHistory() {
-  history = [];
-  localStorage.removeItem("stinger-history");
-  renderHistory();
-}
-
 function exportTemplates() {
   let filtered;
   if (activeCat === "custom") filtered = customTemplates;
@@ -712,7 +742,7 @@ function exportTemplates() {
   else filtered = templates.filter(t => t.cat === activeCat);
 
   const text = filtered.map(t => {
-    const dork = target ? `site:${target} ${t.dork}` : t.dork;
+    const dork = scopedDork(t.dork, t.engine || "google");
     const exp = t.exp ? `\n# Explanation: ${t.exp}\n` : "\n";
     return `# ${t.name} [${t.cat}]\n${dork}\n# ${t.desc}${exp}`;
   }).join("\n");
@@ -720,15 +750,6 @@ function exportTemplates() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `stingersearch-${activeCat}-dorks.txt`;
-  a.click();
-}
-
-function exportHistory() {
-  const text = history.map(h => `${h.q}\t${new Date(h.t).toISOString()}`).join("\n");
-  const blob = new Blob([text], { type: "text/plain" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "stingersearch-history.txt";
   a.click();
 }
 
@@ -786,19 +807,34 @@ async function generateDork() {
   out.innerHTML = '<div class="ai-loading">Thinking with ' + esc(model.split("-").slice(0,3).join("-")) + '...</div>';
   genBtn.disabled = true;
 
-  const system = `You are a Google dorking assistant for defensive security and bug-bounty research.
+  const system = `You are a dorking assistant for defensive security, bug-bounty research, and OSINT. You route to the right search engine for the job.
 
 Given a user's objective, output a SINGLE JSON object with exactly these fields:
 {
+  "engine": "google" | "shodan",
   "name": "short, descriptive name (6 words max)",
-  "dork": "the Google dork query using standard operators",
+  "dork": "the query using operators valid for the chosen engine",
   "desc": "one-line description of what results will show",
-  "explanation": "2-3 sentence explanation: how the operators work, what you'll find, and any defender note"
+  "explanation": "2-3 sentences: which engine and why, how the operators work, what you'll find, defender note"
 }
 
+ENGINE SELECTION:
+- Use "google" for indexed web text: exposed config files, env files, login portals, document leaks, Swagger UIs, error pages, GitHub content, public PDFs, anything searchable via page body or URL.
+- Use "shodan" for infrastructure: open ports, banners, IoT, IP cameras, RTSP/MQTT/Modbus/RDP/VNC, SCADA/ICS, anything keyed by service banner rather than indexed page text. If the user mentions rtsp, mqtt, modbus, vnc, rdp, port numbers, ICS, PLCs, cameras by brand, or any non-HTTP protocol, choose Shodan.
+
+GOOGLE OPERATORS that work in 2026 (use ONLY these for engine=google):
+site:, inurl:, intitle:, intext:, filetype:, ext:, before:, after:, OR, - (exclude), "" (exact phrase), * (wildcard)
+
+DEAD GOOGLE OPERATORS (NEVER suggest these, they no longer return useful results):
+cache: (Google killed it Jan 2024), info:, related:, allinurl:, allintitle:, allintext:, AROUND(), link:, phonebook:, daterange:, numrange:
+
+Also do not use Google to search for non-http URL schemes. Google's crawler only fetches http and https, so inurl:"rtsp://" or inurl:"ftp://" return nothing useful. Route those to Shodan instead.
+
+SHODAN FILTERS that work (use these for engine=shodan):
+port:, App:, product:, country:, org:, has_screenshot:, title:, http.html:, net:, hostname:, ssl.cert.subject.cn:
+
 Rules:
-- Use only standard Google operators: site:, inurl:, intitle:, intext:, filetype:, ext:, cache:, related:, info:, AROUND(), before:, after:, OR, -, "", *
-- Prefer precision over breadth; narrow queries with site: or filetype: when relevant
+- Prefer precision over breadth; narrow with site: (Google) or country:/org:/product: (Shodan)
 - Never target specific named individuals (people stalking is prohibited)
 - Never craft queries intended to break into a specific named production system (that is not authorized research)
 - Generic reconnaissance patterns (find exposed X, find Y on .edu, find open Z buckets) are fine
@@ -851,9 +887,11 @@ Output ONLY the JSON. No markdown fences, no commentary.`;
     const safeDork = esc(parsed.dork || "");
     const safeDesc = esc(parsed.desc || "");
     const safeExp = esc(parsed.explanation || "");
+    const eng = engines[parsed.engine] ? parsed.engine : "google";
+    const engBadge = `<span class="eng-badge" style="background:${engines[eng].color}">${engines[eng].badge}</span> ${engines[eng].name}`;
 
     out.innerHTML = `<div class="ai-result">
-      <div class="ai-name">${safeName}</div>
+      <div class="ai-name">${engBadge} &nbsp; ${safeName}</div>
       <div class="ai-dork">${highlightDork(safeDork)}</div>
       <div class="ai-exp"><strong style="color:var(--amber)">What it does:</strong> ${safeDesc}<br><br><strong style="color:var(--amber)">How it works:</strong> ${safeExp}</div>
       <div class="ai-actions">
@@ -869,13 +907,16 @@ Output ONLY the JSON. No markdown fences, no commentary.`;
 }
 
 function useAiDork(t) {
-  loadTemplate(t.dork);
+  const eng = engines[t.engine] ? t.engine : "google";
+  loadTemplate(t.dork, eng);
   closeAiModal();
 }
 
 function saveAiDork(t) {
+  const eng = engines[t.engine] ? t.engine : "google";
   customTemplates.unshift({
     cat: "custom",
+    engine: eng,
     name: t.name || "AI Dork",
     dork: t.dork,
     desc: t.desc || "",
@@ -890,7 +931,8 @@ function saveAiDork(t) {
 renderSidebar();
 renderOperators();
 renderTemplates();
-renderHistory();
+renderEngineSelector();
+setEngine(currentEngine);
 document.addEventListener("keydown", e => {
   if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); executeSearch(); }
   if (e.key === "Escape") { closeAiModal(); closeSettingsModal(); }

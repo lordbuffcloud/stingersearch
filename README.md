@@ -1,6 +1,6 @@
 # StingerSearch
 
-Bee-themed Google dorking interface with visual query builder, 220+ pre-built dork templates with per-dork explanations, and an AI-powered custom dork generator.
+Bee-themed Google dorking interface with visual query builder, 220+ pre-built dork templates with per-dork explanations, Shodan routing for infrastructure patterns, and an AI-powered custom dork generator.
 
 Built by [CK42X](https://ck42x.com).
 
@@ -28,8 +28,7 @@ Built by [CK42X](https://ck42x.com).
 - **AI Dork Generator**: Describe what you're hunting for in plain English. Claude Haiku (or Sonnet) drafts a Google dork using standard operators, with a full explanation. BYO Anthropic API key, stored locally in your browser only. Refuses obviously unethical requests (targeting specific people, breaking into named systems).
 - **Custom Template Library**: Save AI-generated dorks to a local "Custom" category for reuse
 - **Target Domain Binding**: Set a target and all templates auto-prepend `site:target`
-- **Search History**: Saved to localStorage with timestamps
-- **One-click Export**: Download filtered templates (with explanations) or history as text
+- **One-click Export**: Download filtered templates with explanations as text
 - **Keyboard Shortcut**: Ctrl+Enter to execute search, Escape to close modals
 - **Operator Tooltips**: Hover any operator for description + example
 - **CK42X Branding**: Honey amber on matte black, Geist fonts
