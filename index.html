@@ -196,7 +196,7 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
     </div>
     <div class="modal-body">
       <div id="ai-no-key" style="display:none">
-        <div class="warn">Requires an Anthropic API key. Your key stays in this browser only (localStorage). Click the gear icon to set it.</div>
+        <div class="warn" id="ai-key-warning">Requires an AI provider key. Your key stays in this browser only (localStorage). Click the gear icon to set it.</div>
         <button class="btn btn-primary" onclick="closeAiModal();openSettingsModal()">Set API Key</button>
       </div>
       <div id="ai-with-key">
@@ -223,19 +223,24 @@ html,body{height:100%;background:var(--bg);color:var(--fg);font-family:Geist,san
     </div>
     <div class="modal-body">
       <div class="row">
-        <label for="anthropic-key">Anthropic API Key</label>
-        <div class="help">Used by the AI dork generator. Stored only in your browser localStorage. Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:var(--amber)">console.anthropic.com</a>. Calls Claude Haiku directly from this page with the browser-access header.</div>
-        <input type="password" id="anthropic-key" placeholder="sk-ant-api03-..." autocomplete="off">
+        <label for="ai-provider">AI Provider</label>
+        <div class="help">OpenRouter Free is the recommended free public option. Anthropic stays supported for users who already have Claude API keys.</div>
+        <select id="ai-provider" onchange="onProviderChange()" style="width:100%;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--rs);color:var(--fg);font-family:Geist,sans-serif;font-size:13px;outline:none">
+          <option value="openrouter">OpenRouter Free (BYO key)</option>
+          <option value="anthropic">Anthropic Claude (BYO key)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="ai-api-key" id="ai-key-label">API Key</label>
+        <div class="help" id="ai-key-help">Used by the AI dork generator. Stored only in your browser localStorage. No CK42X backend sees the key.</div>
+        <input type="password" id="ai-api-key" placeholder="API key" autocomplete="off">
       </div>
       <div class="row">
         <label for="ai-model">Model</label>
-        <div class="help">Haiku is fast and cheap. Sonnet is smarter for complex hunts.</div>
-        <select id="ai-model" style="width:100%;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--rs);color:var(--fg);font-family:Geist,sans-serif;font-size:13px;outline:none">
-          <option value="claude-haiku-4-5-20251001">claude-haiku-4-5 (default)</option>
-          <option value="claude-sonnet-4-6">claude-sonnet-4-6</option>
-        </select>
+        <div class="help" id="ai-model-help">Free OpenRouter models are rate-limited by OpenRouter and may change over time.</div>
+        <select id="ai-model" style="width:100%;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--rs);color:var(--fg);font-family:Geist,sans-serif;font-size:13px;outline:none"></select>
       </div>
-      <div class="warn">This app makes API calls from your browser. Keys in localStorage can be read by any script served from this origin. Use a scoped, low-limit key if you self-host anywhere public.</div>
+      <div class="warn">No CK42X key is bundled. This app makes API calls from your browser. Keys in localStorage can be read by any script served from this origin. Use a scoped, low-limit key if you self-host anywhere public.</div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost btn-sm" onclick="clearKey()">Clear Key</button>
@@ -254,6 +259,39 @@ let currentEngine = localStorage.getItem("stinger-engine") || "google";
 const engines = {
   google: { name: "Google", url: q => `https://www.google.com/search?q=${encodeURIComponent(q)}`, badge: "G", color: "var(--amber)" },
   shodan: { name: "Shodan", url: q => `https://www.shodan.io/search?query=${encodeURIComponent(q)}`, badge: "S", color: "var(--blue)" },
+};
+
+const aiProviders = {
+  openrouter: {
+    name: "OpenRouter Free",
+    keyStorage: "stinger-openrouter-key",
+    modelStorage: "stinger-openrouter-model",
+    defaultModel: "deepseek/deepseek-v4-flash:free",
+    keyLabel: "OpenRouter API Key",
+    keyHelp: 'Stored only in this browser. Get a key at <a href="https://openrouter.ai/keys" target="_blank" style="color:var(--amber)">openrouter.ai/keys</a>. Use a model ending in <code>:free</code> to stay on the free route.',
+    keyPlaceholder: "sk-or-v1-...",
+    modelHelp: "Free models are rate-limited by OpenRouter. If one is busy, try another free model.",
+    models: [
+      { value: "deepseek/deepseek-v4-flash:free", label: "DeepSeek V4 Flash (free, default)" },
+      { value: "openai/gpt-oss-20b:free", label: "OpenAI gpt-oss-20b (free)" },
+      { value: "meta-llama/llama-3.3-70b-instruct:free", label: "Llama 3.3 70B Instruct (free)" },
+      { value: "google/gemma-4-26b-a4b-it:free", label: "Gemma 4 26B A4B IT (free)" }
+    ]
+  },
+  anthropic: {
+    name: "Anthropic Claude",
+    keyStorage: "stinger-anthropic-key",
+    modelStorage: "stinger-anthropic-model",
+    defaultModel: "claude-haiku-4-5-20251001",
+    keyLabel: "Anthropic API Key",
+    keyHelp: 'Stored only in this browser. Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:var(--amber)">console.anthropic.com</a>. Calls Claude directly from this page with Anthropic browser access enabled.',
+    keyPlaceholder: "sk-ant-...",
+    modelHelp: "Haiku is fast and lower-cost. Sonnet is smarter for complex hunts.",
+    models: [
+      { value: "claude-haiku-4-5-20251001", label: "claude-haiku-4-5 (default)" },
+      { value: "claude-sonnet-4-6", label: "claude-sonnet-4-6" }
+    ]
+  }
 };
 
 const operators = [
@@ -755,8 +793,47 @@ function exportTemplates() {
 
 function filterTemplates() { renderTemplates(); }
 
+function getAiProvider() {
+  const stored = localStorage.getItem("stinger-ai-provider");
+  if (aiProviders[stored]) return stored;
+  if (localStorage.getItem("stinger-anthropic-key")) return "anthropic";
+  return "openrouter";
+}
+
+function getProviderKey(provider = getAiProvider()) {
+  const cfg = aiProviders[provider] || aiProviders.openrouter;
+  return localStorage.getItem(cfg.keyStorage) || "";
+}
+
+function getProviderModel(provider = getAiProvider()) {
+  const cfg = aiProviders[provider] || aiProviders.openrouter;
+  const legacy = provider === "anthropic" ? localStorage.getItem("stinger-ai-model") : "";
+  const stored = localStorage.getItem(cfg.modelStorage) || legacy || "";
+  return cfg.models.some(m => m.value === stored) ? stored : cfg.defaultModel;
+}
+
+function renderProviderSettings(provider = getAiProvider()) {
+  const cfg = aiProviders[provider] || aiProviders.openrouter;
+  document.getElementById("ai-key-label").textContent = cfg.keyLabel;
+  document.getElementById("ai-key-help").innerHTML = cfg.keyHelp;
+  document.getElementById("ai-api-key").placeholder = cfg.keyPlaceholder;
+  document.getElementById("ai-api-key").value = getProviderKey(provider);
+  document.getElementById("ai-model-help").textContent = cfg.modelHelp;
+  const model = document.getElementById("ai-model");
+  model.innerHTML = cfg.models.map(m => `<option value="${esc(m.value)}">${esc(m.label)}</option>`).join("");
+  model.value = getProviderModel(provider);
+}
+
+function onProviderChange() {
+  const provider = document.getElementById("ai-provider").value;
+  renderProviderSettings(provider);
+}
+
 function openAiModal() {
-  const key = localStorage.getItem("stinger-anthropic-key");
+  const provider = getAiProvider();
+  const cfg = aiProviders[provider] || aiProviders.openrouter;
+  const key = getProviderKey(provider);
+  document.getElementById("ai-key-warning").innerHTML = `Requires a ${esc(cfg.name)} key. Your key stays in this browser only (localStorage). Click the gear icon to set it.`;
   document.getElementById("ai-no-key").style.display = key ? "none" : "block";
   document.getElementById("ai-with-key").style.display = key ? "block" : "none";
   document.getElementById("ai-gen-btn").style.display = key ? "inline-flex" : "none";
@@ -770,10 +847,9 @@ function closeAiModal() {
 }
 
 function openSettingsModal() {
-  const key = localStorage.getItem("stinger-anthropic-key") || "";
-  const model = localStorage.getItem("stinger-ai-model") || "claude-haiku-4-5-20251001";
-  document.getElementById("anthropic-key").value = key;
-  document.getElementById("ai-model").value = model;
+  const provider = getAiProvider();
+  document.getElementById("ai-provider").value = provider;
+  renderProviderSettings(provider);
   document.getElementById("settings-modal").classList.add("open");
 }
 
@@ -782,29 +858,88 @@ function closeSettingsModal() {
 }
 
 function saveSettings() {
-  const key = document.getElementById("anthropic-key").value.trim();
+  const provider = document.getElementById("ai-provider").value;
+  const cfg = aiProviders[provider] || aiProviders.openrouter;
+  const key = document.getElementById("ai-api-key").value.trim();
   const model = document.getElementById("ai-model").value;
-  if (key) localStorage.setItem("stinger-anthropic-key", key);
-  else localStorage.removeItem("stinger-anthropic-key");
-  localStorage.setItem("stinger-ai-model", model);
+  localStorage.setItem("stinger-ai-provider", provider);
+  if (key) localStorage.setItem(cfg.keyStorage, key);
+  else localStorage.removeItem(cfg.keyStorage);
+  localStorage.setItem(cfg.modelStorage, model);
+  if (provider === "anthropic") localStorage.setItem("stinger-ai-model", model);
   closeSettingsModal();
 }
 
 function clearKey() {
-  localStorage.removeItem("stinger-anthropic-key");
-  document.getElementById("anthropic-key").value = "";
+  const provider = document.getElementById("ai-provider").value;
+  const cfg = aiProviders[provider] || aiProviders.openrouter;
+  localStorage.removeItem(cfg.keyStorage);
+  document.getElementById("ai-api-key").value = "";
+}
+
+function extractOpenRouterText(data) {
+  const content = data?.choices?.[0]?.message?.content;
+  if (Array.isArray(content)) return content.map(part => typeof part === "string" ? part : (part?.text || "")).join("").trim();
+  return (content || "").trim();
+}
+
+async function callAiProvider(provider, key, model, system, prompt) {
+  if (provider === "anthropic") {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 600,
+        system,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    if (!res.ok) throw new Error(`API error ${res.status}: ${(await res.text()).slice(0, 400)}`);
+    const data = await res.json();
+    return data?.content?.[0]?.text?.trim() || "";
+  }
+
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${key}`,
+      "HTTP-Referer": location.origin,
+      "X-Title": "CK42X StingerSearch"
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 600,
+      temperature: 0.2,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: prompt }
+      ]
+    })
+  });
+  if (!res.ok) throw new Error(`OpenRouter error ${res.status}: ${(await res.text()).slice(0, 400)}`);
+  const data = await res.json();
+  return extractOpenRouterText(data);
 }
 
 async function generateDork() {
   const prompt = document.getElementById("ai-prompt").value.trim();
   if (!prompt) return;
-  const key = localStorage.getItem("stinger-anthropic-key");
+  const provider = getAiProvider();
+  const cfg = aiProviders[provider] || aiProviders.openrouter;
+  const key = getProviderKey(provider);
   if (!key) return;
-  const model = localStorage.getItem("stinger-ai-model") || "claude-haiku-4-5-20251001";
+  const model = getProviderModel(provider);
 
   const out = document.getElementById("ai-output");
   const genBtn = document.getElementById("ai-gen-btn");
-  out.innerHTML = '<div class="ai-loading">Thinking with ' + esc(model.split("-").slice(0,3).join("-")) + '...</div>';
+  out.innerHTML = '<div class="ai-loading">Thinking with ' + esc(cfg.name + ' / ' + model) + '...</div>';
   genBtn.disabled = true;
 
   const system = `You are a dorking assistant for defensive security, bug-bounty research, and OSINT. You route to the right search engine for the job.
@@ -845,30 +980,7 @@ If the request asks for something clearly unethical (harassing a person, breakin
 Output ONLY the JSON. No markdown fences, no commentary.`;
 
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true"
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 600,
-        system,
-        messages: [{ role: "user", content: prompt }]
-      })
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      out.innerHTML = `<div class="ai-refused"><strong>API error ${res.status}.</strong> ${esc(errText.slice(0, 400))}</div>`;
-      return;
-    }
-
-    const data = await res.json();
-    const text = data?.content?.[0]?.text?.trim() || "";
+    const text = await callAiProvider(provider, key, model, system, prompt);
     let parsed;
     try {
       const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
@@ -900,7 +1012,7 @@ Output ONLY the JSON. No markdown fences, no commentary.`;
       </div>
     </div>`;
   } catch (e) {
-    out.innerHTML = `<div class="ai-refused"><strong>Request failed.</strong> ${esc(e.message)}. Check your key, model name, or network.</div>`;
+    out.innerHTML = `<div class="ai-refused"><strong>Request failed.</strong> ${esc(e.message)}. Check your provider, key, model, or network.</div>`;
   } finally {
     genBtn.disabled = false;
   }

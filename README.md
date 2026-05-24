@@ -25,7 +25,7 @@ Built by [CK42X](https://ck42x.com).
   - CVE Fingerprints (Confluence, MOVEit, Fortinet, Citrix Bleed, Exchange, ScreenConnect)
   - Gov / Edu (.gov FOUO, .edu dumps, .mil publics, RFP/RFQ, emergency plans)
 - **Per-Dork Explanations**: Every template has a "Learn more" toggle explaining how the operators work, what you'll find, risk notes, and defender tips
-- **AI Dork Generator**: Describe what you're hunting for in plain English. Claude Haiku (or Sonnet) drafts a Google dork using standard operators, with a full explanation. BYO Anthropic API key, stored locally in your browser only. Refuses obviously unethical requests (targeting specific people, breaking into named systems).
+- **AI Dork Generator**: Describe what you're hunting for in plain English. OpenRouter free models or Claude draft a Google/Shodan dork using standard operators, with a full explanation. BYO API key, stored locally in your browser only. Refuses obviously unethical requests (targeting specific people, breaking into named systems).
 - **Custom Template Library**: Save AI-generated dorks to a local "Custom" category for reuse
 - **Target Domain Binding**: Set a target and all templates auto-prepend `site:target`
 - **One-click Export**: Download filtered templates with explanations as text
@@ -35,9 +35,11 @@ Built by [CK42X](https://ck42x.com).
 
 ## AI Dork Generator Setup
 
-1. Get an Anthropic API key: https://console.anthropic.com/settings/keys
+1. Get an API key:
+   - Recommended free route: OpenRouter key from https://openrouter.ai/keys, then choose a `:free` model in Settings.
+   - Optional Claude route: Anthropic key from https://console.anthropic.com/settings/keys.
 2. Click the gear icon in the top-right of StingerSearch.
-3. Paste your key. It is stored in browser localStorage only, scoped to this origin. No backend.
+3. Choose the provider/model and paste your key. It is stored in browser localStorage only, scoped to this origin. No backend.
 4. Click "✨ AI Dork" to open the generator. Type a plain-English hunt (e.g. "find exposed prometheus metrics on .edu" or "Firebase databases with public read access") and hit Generate.
 5. The model returns a name, the dork itself, a one-line description, and an explanation of how the operators work and what results look like. Click "Use this dork" to load it into the query builder or "Save to Custom" to keep it.
 
