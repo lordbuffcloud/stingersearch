@@ -1,5 +1,7 @@
 # StingerSearch
 
+> gold on black. sting once.
+
 Bee-themed Google dorking interface with visual query builder, 220+ pre-built dork templates with per-dork explanations, Shodan routing for infrastructure patterns, and an AI-powered custom dork generator.
 
 Built by [CK42X](https://ck42x.com).
